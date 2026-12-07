@@ -24,7 +24,7 @@ const ClientOnlyUpload = () => {
   }, []);
 
   if (!UploadComponent) {
-    return <div className="py-10 text-slate-600">Loading editor...</div>;
+    return <div className="py-24 text-center text-mute">Loading…</div>;
   }
 
   return <UploadComponent />;
@@ -46,7 +46,7 @@ const ClientOnlyEditTrack = () => {
   }, []);
 
   if (!EditTrackComponent) {
-    return <div className="py-10 text-slate-600">Loading editor...</div>;
+    return <div className="py-24 text-center text-mute">Loading…</div>;
   }
 
   return <EditTrackComponent />;

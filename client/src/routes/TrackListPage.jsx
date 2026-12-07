@@ -1,33 +1,57 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import TrackList from "../components/TrackList";
-import SideMenu from "../components/SideMenu";
+import GenreChips from "../components/GenreChips";
+import Search from "../components/Search";
+
+const sorts = [
+  { value: "newest", label: "Newest" },
+  { value: "popular", label: "Most played" },
+  { value: "trending", label: "Trending this week" },
+  { value: "oldest", label: "Oldest" },
+];
 
 const TrackListPage = () => {
-  const [open, setOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sort = searchParams.get("sort") || "newest";
+  const search = searchParams.get("search");
+
+  useEffect(() => {
+    document.title = "Music | Israelite Music";
+  }, []);
+
+  const handleSort = (e) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("sort", e.target.value);
+    setSearchParams(params);
+  };
 
   return (
-    <div className="py-6 md:py-8">
-      <div className="mb-8">
-        <p className="text-sm font-medium uppercase tracking-[0.18em] text-brand-700 dark:text-brand-300">
-          Music
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-slate-100 md:text-4xl">
-          Music Library
-        </h1>
-      </div>
-      <button
-        onClick={() => setOpen((prev) => !prev)}
-        className="mb-5 rounded-xl bg-brand-700 px-4 py-2 text-sm font-medium text-white shadow-soft md:hidden"
-      >
-        {open ? "Close" : "Filter or Search"}
-      </button>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
-          <TrackList />
+    <div className="py-10 md:py-14">
+      <h1 className="text-4xl font-extrabold md:text-6xl">
+        {search ? `Results for “${search}”` : "Music"}
+      </h1>
+
+      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center">
+        <Search className="w-full md:max-w-sm" />
+        <div className="flex items-center gap-3 md:ml-auto">
+          <label htmlFor="sort" className="text-sm text-mute">
+            Sort by
+          </label>
+          <select id="sort" value={sort} onChange={handleSort} className="field w-auto pr-8">
+            {sorts.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
         </div>
-        <aside className={`${open ? "block" : "hidden"} lg:block`}>
-          <SideMenu />
-        </aside>
+      </div>
+
+      <GenreChips className="mt-5" />
+
+      <div className="mt-8">
+        <TrackList />
       </div>
     </div>
   );

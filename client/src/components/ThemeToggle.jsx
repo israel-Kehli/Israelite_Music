@@ -1,35 +1,34 @@
 import { useEffect, useState } from "react";
+import { MoonIcon, SunIcon } from "./Icons";
 
-const ThemeToggle = () => {
+const ThemeToggle = ({ className = "" }) => {
   const [isDark, setIsDark] = useState(false);
 
+  // The inline script in index.html already set the class before paint;
+  // just sync React state with it.
   useEffect(() => {
-    const saved = localStorage.getItem("nfs_theme");
-    const preferredDark =
-      saved === "dark" ||
-      (!saved &&
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-    setIsDark(preferredDark);
-    document.documentElement.classList.toggle("dark", preferredDark);
+    setIsDark(document.documentElement.classList.contains("dark"));
   }, []);
 
   const toggleTheme = () => {
     const next = !isDark;
     setIsDark(next);
     document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("nfs_theme", next ? "dark" : "light");
+    try {
+      localStorage.setItem("nfs_theme", next ? "dark" : "light");
+    } catch {
+      /* storage unavailable */
+    }
   };
 
   return (
     <button
       onClick={toggleTheme}
-      className="rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs md:text-sm text-slate-700 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-      aria-label="Toggle dark mode"
+      className={`flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink transition hover:bg-raised ${className}`}
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       type="button"
     >
-      {isDark ? "Light" : "Dark"}
+      {isDark ? <SunIcon /> : <MoonIcon />}
     </button>
   );
 };

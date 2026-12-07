@@ -1,14 +1,14 @@
 import axios from "axios";
+import { Link } from "react-router-dom";
 import Comment from "./Comment";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, useUser } from "@clerk/clerk-react";
 import { toast } from "react-toastify";
 import TextSkeleton from "./TextSkeleton";
+import { getErrorMessage } from "../lib/errors";
 
 const fetchComments = async (trackId) => {
-  const res = await axios.get(
-    `${import.meta.env.VITE_API_URL}/comments/${trackId}`
-  );
+  const res = await axios.get(`${import.meta.env.VITE_API_URL}/comments/${trackId}`);
   return res.data;
 };
 
@@ -26,107 +26,91 @@ const Comments = ({ trackId }) => {
   const mutation = useMutation({
     mutationFn: async (newComment) => {
       const token = await getToken();
-      return axios.post(
-        `${import.meta.env.VITE_API_URL}/comments/${trackId}`,
-        newComment,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      return axios.post(`${import.meta.env.VITE_API_URL}/comments/${trackId}`, newComment, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["comments", trackId] });
-      toast.success("Comment tracked");
+      toast.success("Comment posted");
     },
-    onError: (error) => {
-      toast.error(error.response.data);
-    },
+    onError: (error) => toast.error(getErrorMessage(error)),
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!isSignedIn) {
-      toast.info("Please login to comment.");
-      return;
-    }
-    const formData = new FormData(e.target);
+    const form = e.currentTarget;
+    const desc = new FormData(form).get("desc")?.toString().trim();
 
-    const data = {
-      desc: formData.get("desc")?.trim(),
-    };
-
-    if (!data.desc) {
-      toast.info("Upload a comment first.");
+    if (!desc) {
+      toast.info("Write a comment first.");
       return;
     }
 
-    mutation.mutate(data);
-    e.target.reset();
+    mutation.mutate({ desc }, { onSuccess: () => form.reset() });
   };
 
   return (
-    <section className="mt-12 flex flex-col gap-6 border-t border-slate-200 pt-8 dark:border-slate-800">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-          Comments
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {isSignedIn ? "Join the conversation." : "Sign in to add your comment."}
-        </p>
-      </div>
-      <form
-        onSubmit={handleSubmit}
-        className="flex w-full flex-col gap-3 rounded-2xl border border-slate-200/70 bg-white/85 p-4 shadow-card dark:border-slate-800 dark:bg-slate-900/75 sm:flex-row sm:items-end"
-      >
-        <textarea
-          name="desc"
-          placeholder="Upload a comment..."
-          className="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white/80 p-3 text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-brand-300 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-brand-500 dark:focus:ring-brand-900/40 dark:disabled:bg-slate-900"
-          disabled={!isSignedIn}
-        />
-        <button
-          className="rounded-xl bg-brand-700 px-5 py-3 font-medium text-white shadow-soft transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-brand-300 sm:w-28"
-          disabled={!isSignedIn}
-        >
-          {mutation.isPending ? "Sending" : "Send"}
-        </button>
-      </form>
-      {isPending ? (
-        <div className="w-full rounded-2xl border border-slate-200/70 p-4 dark:border-slate-800">
-          <TextSkeleton lines={4} />
-        </div>
-      ) : error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
-          Error loading comments.
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {mutation.isPending && user && (
-            <Comment
-              comment={{
-                desc: `${mutation.variables.desc} (Sending...)`,
-                createdAt: new Date(),
-                user: {
-                  img: user.imageUrl,
-                  username: user.username,
-                },
-              }}
-            />
-          )}
+    <section aria-labelledby="comments-heading" className="mt-16 border-t border-line pt-10">
+      <h2 id="comments-heading" className="text-2xl font-bold">
+        Comments
+      </h2>
 
-          {data?.length ? (
-            data.map((comment) => (
-              <Comment key={comment._id} comment={comment} trackId={trackId} />
-            ))
-          ) : (
-            <div className="rounded-2xl border border-slate-200/70 bg-white/70 p-4 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-              No comments yet.
-            </div>
-          )}
-        </div>
+      {isSignedIn ? (
+        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3">
+          <label htmlFor="comment-desc" className="sr-only">
+            Your comment
+          </label>
+          <textarea
+            id="comment-desc"
+            name="desc"
+            placeholder="Share what this song means to you"
+            className="field min-h-28 resize-y"
+          />
+          <button type="submit" className="btn btn-primary w-max" disabled={mutation.isPending}>
+            {mutation.isPending ? "Posting…" : "Post comment"}
+          </button>
+        </form>
+      ) : (
+        <p className="panel mt-5 p-5 text-mute">
+          <Link to="/login" className="font-semibold text-gilt underline-offset-4 hover:underline">
+            Sign in
+          </Link>{" "}
+          to leave a comment.
+        </p>
       )}
+
+      <div className="mt-8 flex flex-col gap-4">
+        {isPending ? (
+          <div className="panel p-5">
+            <TextSkeleton lines={3} />
+          </div>
+        ) : error ? (
+          <p role="alert" className="panel p-5 text-sm text-danger">
+            Comments didn't load. Refresh the page to try again.
+          </p>
+        ) : (
+          <>
+            {mutation.isPending && user && (
+              <Comment
+                comment={{
+                  desc: mutation.variables.desc,
+                  createdAt: new Date(),
+                  user: { img: user.imageUrl, username: user.username },
+                }}
+                pending
+              />
+            )}
+            {data?.length ? (
+              data.map((comment) => (
+                <Comment key={comment._id} comment={comment} trackId={trackId} />
+              ))
+            ) : (
+              <p className="text-mute">No comments yet. Be the first to say something.</p>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 };

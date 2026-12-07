@@ -1,59 +1,64 @@
 import { Link } from "react-router-dom";
-import Image from "./Image";
 import { format } from "timeago.js";
+import Cover from "./Cover";
+import PlayButton from "./PlayButton";
+import { DownloadIcon } from "./Icons";
+import { getDownloadUrl } from "../lib/audio";
 
-const TrackListItem = ({ track }) => {
-  return (
-    <article className="group mb-8 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/85 shadow-card transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-soft dark:border-slate-800 dark:bg-slate-900/75">
-      {track.img && (
-        <div className="aspect-[16/9] overflow-hidden bg-slate-100 dark:bg-slate-800 md:aspect-[21/8] xl:aspect-auto xl:h-full xl:w-72 xl:float-left xl:mr-6">
-          <Image
-            src={track.img}
-            alt={track.title}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-            w="735"
-          />
-        </div>
-      )}
+// Horizontal row used on the library page and in the featured list.
+const TrackListItem = ({ track, compact = false }) => (
+  <li
+    className={`flex items-center gap-4 ${
+      compact ? "py-3" : "border-b border-line py-4 last:border-b-0"
+    }`}
+  >
+    <Link to={`/${track.slug}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+      <Cover
+        track={track}
+        w="160"
+        className={`rounded-lg ${compact ? "h-16 w-16" : "h-16 w-16 sm:h-20 sm:w-20"}`}
+      />
+    </Link>
 
-      <div className="flex flex-col gap-4 p-5 md:p-6">
-        <Link
-          to={`/${track.slug}`}
-          className="text-2xl font-semibold leading-tight text-slate-950 transition hover:text-brand-700 dark:text-slate-100 md:text-3xl"
-        >
+    <div className="min-w-0 flex-1">
+      <h3 className="truncate font-display text-lg font-semibold leading-snug sm:text-xl">
+        <Link to={`/${track.slug}`} className="transition-colors hover:text-gilt">
           {track.title}
         </Link>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-          <span>Written by</span>
-          <Link
-            className="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
-            to={`/tracks?author=${track.user.username}`}
-          >
-            {track.user.username}
-          </Link>
-          <span>on</span>
-          <Link
-            className="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
-            to={`/tracks?cat=${track.category}`}
-          >
-            {track.category}
-          </Link>
-          <span>{format(track.createdAt)}</span>
-        </div>
-        {track.desc && (
-          <p className="line-clamp-3 text-base leading-7 text-slate-600 dark:text-slate-300">
-            {track.desc}
-          </p>
-        )}
-        <Link
-          to={`/${track.slug}`}
-          className="w-max text-sm font-semibold text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
-        >
-          Read More
+      </h3>
+      <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-mute">
+        <Link to={`/tracks?cat=${track.category}`} className="capitalize hover:text-ink">
+          {track.category}
         </Link>
-      </div>
-    </article>
-  );
-};
+        <span>{format(track.createdAt)}</span>
+      </p>
+      {!compact && track.desc && (
+        <p className="mt-1 hidden max-w-xl truncate text-sm text-mute sm:block">{track.desc}</p>
+      )}
+    </div>
+
+    <div className="flex shrink-0 items-center gap-2">
+      {track.audio ? (
+        <>
+          {!compact && (
+            <a
+              href={getDownloadUrl(track.audio)}
+              download={track.audioName || true}
+              aria-label={`Download ${track.title}`}
+              className="hidden h-10 w-10 items-center justify-center rounded-full border border-line text-mute transition hover:bg-raised hover:text-ink sm:flex"
+            >
+              <DownloadIcon />
+            </a>
+          )}
+          <PlayButton track={track} size="sm" />
+        </>
+      ) : (
+        <Link to={`/${track.slug}`} className="btn btn-ghost btn-sm">
+          Read
+        </Link>
+      )}
+    </div>
+  </li>
+);
 
 export default TrackListItem;

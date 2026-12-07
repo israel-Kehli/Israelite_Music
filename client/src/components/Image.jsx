@@ -1,6 +1,6 @@
 import { IKImage } from "imagekitio-react";
 
-const Image = ({ src, className, w, h, alt }) => {
+const Image = ({ src, className, w, h, alt = "" }) => {
   const rawSrc = String(src || "").trim();
   const normalizedSrc = rawSrc
     .replace(/^https:\/(?!\/)/i, "https://")

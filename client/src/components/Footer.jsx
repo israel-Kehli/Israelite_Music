@@ -1,47 +1,60 @@
 import { Link } from "react-router-dom";
+import { useUser } from "@clerk/clerk-react";
 
 const Footer = () => {
+  const { user } = useUser();
+  const isAdmin = user?.publicMetadata?.role === "admin";
+
   return (
-    <footer className="mt-20 mb-6 border-t border-slate-200 dark:border-slate-800 pt-8">
-      <div className="grid gap-8 md:grid-cols-3">
-        <div>
+    <footer className="mt-24 border-t border-line">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:px-8">
+        <div className="max-w-sm">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="Israelite Music" className="w-12 h-12 rounded-lg" />
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">
-              Israelite Music
-            </h3>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0D0F1A] ring-1 ring-line">
+              <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
+            </span>
+            <span className="font-display text-xl font-bold tracking-tight">Israelite Music</span>
           </div>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            Gospel music, worship, original releases, and music production from Israel Kehli.
+          <p className="mt-4 text-sm leading-6 text-mute">
+            Gospel music, worship and original releases from Israel Kehli, singer, music
+            minister, producer and sound engineer.
           </p>
         </div>
-        <div>
-          <h4 className="font-semibold text-slate-800 dark:text-slate-200">Explore</h4>
-          <div className="mt-3 flex flex-col gap-2 text-sm">
-            <Link className="text-slate-600 dark:text-slate-400 hover:text-brand-700" to="/">
-              Home
+
+        <nav aria-label="Footer" className="flex flex-col gap-3 text-sm">
+          <h2 className="font-display text-base font-semibold">Music</h2>
+          <Link className="text-mute transition hover:text-ink" to="/tracks">
+            All music
+          </Link>
+          <Link className="text-mute transition hover:text-ink" to="/tracks?sort=trending">
+            Trending
+          </Link>
+          <Link className="text-mute transition hover:text-ink" to="/tracks?sort=popular">
+            Most played
+          </Link>
+          {isAdmin && (
+            <Link className="text-mute transition hover:text-ink" to="/cpanel">
+              Studio
             </Link>
-            <Link className="text-slate-600 dark:text-slate-400 hover:text-brand-700" to="/tracks">
-              Tracks
-            </Link>
-            <Link className="text-slate-600 dark:text-slate-400 hover:text-brand-700" to="/write">
-              Upload
-            </Link>
-          </div>
-        </div>
-        <div>
-          <h4 className="font-semibold text-slate-800 dark:text-slate-200">Contact</h4>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            Israel Kehli · Gospel Music & Production
-          </p>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          )}
+        </nav>
+
+        <div className="flex flex-col gap-3 text-sm">
+          <h2 className="font-display text-base font-semibold">Contact</h2>
+          <p className="text-mute">Bookings, production and sound engineering.</p>
+          <a
+            className="font-medium text-gilt underline-offset-4 hover:underline"
+            href="mailto:praiseim010@gmail.com"
+          >
             praiseim010@gmail.com
-          </p>
+          </a>
         </div>
       </div>
-      <p className="mt-8 text-xs text-slate-500 dark:text-slate-500">
-        © {new Date().getFullYear()} Israelite Music. All rights reserved.
-      </p>
+      <div className="border-t border-line">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-mute md:px-8">
+          © {new Date().getFullYear()} Israelite Music. All rights reserved.
+        </p>
+      </div>
     </footer>
   );
 };

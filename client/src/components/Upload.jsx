@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { toast } from "react-toastify";
 import { useAuth } from "@clerk/clerk-react";
 
-const Upload = ({ children, type, setProgress, setData }) => {
+const Upload = ({ children, type, setProgress, setData, folder }) => {
   const ref = useRef(null);
   const { getToken } = useAuth();
 
@@ -38,7 +38,7 @@ const Upload = ({ children, type, setProgress, setData }) => {
   };
 
   const onError = (err) => {
-    toast.error(`Image upload failed: ${err?.message || "Unknown upload error"}`);
+    toast.error(`${type === "audio" ? "Audio" : "File"} upload failed: ${err?.message || "Unknown upload error"}`);
   };
   const onSuccess = (res) => {
     console.log(res);
@@ -57,6 +57,7 @@ const Upload = ({ children, type, setProgress, setData }) => {
     >
       <IKUpload
         useUniqueFileName
+        folder={folder}
         onError={onError}
         onSuccess={onSuccess}
         onUploadProgress={onUploadProgress}
@@ -64,9 +65,9 @@ const Upload = ({ children, type, setProgress, setData }) => {
         ref={ref}
         accept={`${type}/*`}
       />
-      <div className="cursor-pointer" onClick={() => ref.current.click()}>
+      <span className="inline-block" onClick={() => ref.current?.click()}>
         {children}
-      </div>
+      </span>
     </IKContext>
   );
 };

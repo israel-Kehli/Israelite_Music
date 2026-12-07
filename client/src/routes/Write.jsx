@@ -7,6 +7,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import Upload from "../components/Upload";
+import AudioPlayer from "../components/AudioPlayer";
+import Notice from "../components/Notice";
+import ProgressBar from "../components/ProgressBar";
+import Image from "../components/Image";
+import { getErrorMessage } from "../lib/errors";
 
 const fetchGenres = async () => {
   const res = await axios.get(`${import.meta.env.VITE_API_URL}/categories`);
@@ -20,6 +25,7 @@ const Write = () => {
   const [cover, setCover] = useState("");
   const [img, setImg] = useState("");
   const [video, setVideo] = useState("");
+  const [audio, setAudio] = useState(null);
   const [progress, setProgress] = useState(0);
 
   const { data: categories } = useQuery({
@@ -61,33 +67,24 @@ const Write = () => {
       return response;
     },
     onSuccess: (res) => {
-      toast.success("Track has been uploaded");
+      toast.success("Track published");
       navigate(`/${res.data.slug}`);
     },
-    onError: (error) => {
-      const responseData = error.response?.data;
-      const message =
-        typeof responseData === "string"
-          ? responseData
-          : responseData?.message || error.message || "Track upload failed.";
-      toast.error(message);
-    },
+    onError: (error) => toast.error(getErrorMessage(error, "Track upload failed.")),
   });
 
   if (!isLoaded) {
-    return <div className="text-slate-600 dark:text-slate-300">Loading...</div>;
+    return <p className="py-24 text-center text-mute">Loading…</p>;
   }
 
-  if (isLoaded && !isSignedIn) {
-    return <div className="text-slate-600 dark:text-slate-300">You should login!</div>;
-  }
-
-  if (isLoaded && isSignedIn && !isAdmin) {
+  if (!isSignedIn) {
     return (
-      <div className="text-slate-600 dark:text-slate-300">
-        Only admins can upload music.
-      </div>
+      <Notice title="Sign in to upload" text="Only the music admin can post songs." to="/login" action="Sign in" />
     );
+  }
+
+  if (!isAdmin) {
+    return <Notice title="Admins only" text="Your account can't upload music." to="/" action="Back home" />;
   }
 
   const handleSubmit = (e) => {
@@ -100,6 +97,8 @@ const Write = () => {
       category: formData.get("category"),
       desc: formData.get("desc"),
       content: value,
+      audio: audio?.url || "",
+      audioName: audio?.name || "",
     };
 
     if (!data.title || !data.title.trim()) {
@@ -107,91 +106,149 @@ const Write = () => {
       return;
     }
 
-    if (!data.content.trim()) {
-      toast.error("Track content is required.");
+    if (!data.audio && !data.content.replace(/<[^>]*>/g, "").trim()) {
+      toast.error("Upload an audio file or add some track content.");
       return;
     }
 
     mutation.mutate(data);
   };
 
+  const uploading = 0 < progress && progress < 100;
+
   return (
-    <div className="h-[calc(100vh-64px)] md:h-[calc(100vh-80px)] flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">Upload a New Track</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6 flex-1 mb-6">
-        <Upload type="image" setProgress={setProgress} setData={setCover}>
-          <button className="w-max p-2 shadow-card rounded-xl text-sm text-slate-600 dark:text-slate-200 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 hover:bg-brand-50 dark:hover:bg-slate-800 transition">
-            Add a cover image
-          </button>
-        </Upload>
-        <input
-          className="text-3xl md:text-4xl font-semibold bg-transparent outline-none text-slate-900 dark:text-slate-100"
-          type="text"
-          placeholder="My Awesome Song"
-          name="title"
-          required
-        />
-        <div className="flex items-center gap-4">
-            <label htmlFor="" className="text-sm text-slate-700 dark:text-slate-300">
-            Choose a genre:
+    <div className="mx-auto max-w-3xl py-10 md:py-14">
+      <h1 className="text-4xl font-extrabold md:text-5xl">Upload a track</h1>
+      <p className="mt-2 text-mute">Add the song, its cover art and any lyrics or notes.</p>
+
+      <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-8">
+        <div>
+          <label htmlFor="title" className="mb-2 block text-sm font-semibold">
+            Title
           </label>
-          <select
-            name="category"
-            id=""
-            className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card"
-          >
-            {Array.isArray(categories) && categories.length ? (
-              categories.map((cat) => (
-                <option key={cat._id} value={cat.slug}>
-                  {cat.name}
-                </option>
-              ))
-            ) : (
+          <input
+            id="title"
+            className="field text-lg"
+            type="text"
+            placeholder="Song title"
+            name="title"
+            required
+          />
+        </div>
+
+        <div className="grid gap-8 sm:grid-cols-2">
+          <div>
+            <label htmlFor="category" className="mb-2 block text-sm font-semibold">
+              Genre
+            </label>
+            <select name="category" id="category" className="field">
+              {Array.isArray(categories) && categories.length ? (
+                categories.map((cat) => (
+                  <option key={cat._id} value={cat.slug}>
+                    {cat.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="general">General</option>
+                  <option value="gospel">Gospel</option>
+                  <option value="worship">Worship</option>
+                  <option value="praise">Praise</option>
+                  <option value="afrobeat">Afrobeat</option>
+                  <option value="inspirational">Inspirational</option>
+                </>
+              )}
+            </select>
+          </div>
+        </div>
+
+        <fieldset className="grid gap-6 sm:grid-cols-2">
+          <legend className="sr-only">Files</legend>
+          <div className="panel flex flex-col gap-4 p-5">
+            <div>
+              <h2 className="font-display text-base font-semibold">Audio file</h2>
+              <p className="mt-1 text-sm text-mute">MP3, WAV or M4A. Listeners can play and download it.</p>
+            </div>
+            <Upload type="audio" folder="/audio" setProgress={setProgress} setData={setAudio}>
+              <button type="button" className="btn btn-ghost">
+                {audio ? "Change audio" : "Choose audio file"}
+              </button>
+            </Upload>
+            {audio && (
               <>
-                <option value="general">General</option>
-                <option value="web-design">Gospel</option>
-                <option value="development">Worship</option>
-                <option value="databases">Praise</option>
-                <option value="seo">Afrobeat</option>
-                <option value="marketing">Inspirational</option>
+                <p className="truncate text-sm text-mute">{audio.name}</p>
+                <AudioPlayer src={audio.url} name={audio.name} showDownload={false} />
               </>
             )}
-          </select>
+          </div>
+
+          <div className="panel flex flex-col gap-4 p-5">
+            <div>
+              <h2 className="font-display text-base font-semibold">Cover art</h2>
+              <p className="mt-1 text-sm text-mute">Square images look best.</p>
+            </div>
+            <Upload type="image" setProgress={setProgress} setData={setCover}>
+              <button type="button" className="btn btn-ghost">
+                {cover ? "Change cover" : "Choose cover image"}
+              </button>
+            </Upload>
+            {cover?.filePath && (
+              <Image
+                src={cover.filePath}
+                alt="Cover preview"
+                className="aspect-square w-32 rounded-lg object-cover"
+                w="256"
+                h="256"
+              />
+            )}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor="desc" className="mb-2 block text-sm font-semibold">
+            Short description
+          </label>
+          <textarea
+            id="desc"
+            className="field min-h-24"
+            name="desc"
+            placeholder="One or two sentences about the song"
+          />
         </div>
-        <textarea
-          className="p-4 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card text-slate-800 dark:text-slate-100"
-          name="desc"
-          placeholder="A Short Description"
-        />
-        <div className="flex flex-1 ">
-          <div className="flex flex-col gap-2 mr-2">
-            <Upload type="image" setProgress={setProgress} setData={setImg}>
-              <span className="px-3 py-2 text-sm rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card hover:bg-brand-50 dark:hover:bg-slate-800 transition">
-                Image
-              </span>
-            </Upload>
-            <Upload type="video" setProgress={setProgress} setData={setVideo}>
-              <span className="px-3 py-2 text-sm rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card hover:bg-brand-50 dark:hover:bg-slate-800 transition">
-                Video
-              </span>
-            </Upload>
+
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-semibold">Lyrics and notes</span>
+            <div className="flex gap-2">
+              <Upload type="image" setProgress={setProgress} setData={setImg}>
+                <button type="button" className="btn btn-ghost btn-sm">
+                  Insert image
+                </button>
+              </Upload>
+              <Upload type="video" setProgress={setProgress} setData={setVideo}>
+                <button type="button" className="btn btn-ghost btn-sm">
+                  Insert video
+                </button>
+              </Upload>
+            </div>
           </div>
           <ReactQuill
             theme="snow"
-            className="flex-1 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card"
+            className="overflow-hidden rounded-lg border border-line bg-surface"
             value={value}
             onChange={setValue}
-            readOnly={0 < progress && progress < 100}
+            readOnly={uploading}
           />
         </div>
+
+        <ProgressBar value={progress} />
+
         <button
-          disabled={mutation.isPending || (0 < progress && progress < 100)}
-          className="bg-brand-700 text-white font-medium rounded-xl mt-4 p-3 w-full sm:w-44 sm:self-start shadow-soft hover:bg-brand-800 disabled:bg-brand-300 disabled:cursor-not-allowed"
+          disabled={mutation.isPending || uploading}
+          className="btn btn-primary w-full px-6 py-3.5 text-base sm:w-auto sm:self-start"
         >
-          {mutation.isPending ? "Loading..." : "Send"}
+          {mutation.isPending ? "Publishing…" : uploading ? "Uploading file…" : "Publish track"}
         </button>
-        <span className="text-sm text-slate-500 dark:text-slate-400">{"Progress:" + progress}</span>
-        {/* {mutation.isError && <span>{mutation.error.message}</span>} */}
       </form>
     </div>
   );

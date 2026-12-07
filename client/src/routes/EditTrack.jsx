@@ -7,6 +7,11 @@ import { toast } from "react-toastify";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import Upload from "../components/Upload";
+import AudioPlayer from "../components/AudioPlayer";
+import Notice from "../components/Notice";
+import ProgressBar from "../components/ProgressBar";
+import Image from "../components/Image";
+import { getErrorMessage } from "../lib/errors";
 
 const fetchTrackById = async (id) => {
   const res = await axios.get(`${import.meta.env.VITE_API_URL}/posts/id/${id}`);
@@ -30,6 +35,7 @@ const EditTrack = () => {
   const [desc, setDesc] = useState("");
   const [value, setValue] = useState("");
   const [imgPath, setImgPath] = useState("");
+  const [audio, setAudio] = useState({ url: "", name: "" });
   const [progress, setProgress] = useState(0);
 
   const { isPending, error, data } = useQuery({
@@ -50,6 +56,7 @@ const EditTrack = () => {
     setDesc(data.desc || "");
     setValue(data.content || "");
     setImgPath(data.img || "");
+    setAudio({ url: data.audio || "", name: data.audioName || "" });
   }, [data]);
 
   const categoryOptions = useMemo(() => {
@@ -80,6 +87,8 @@ const EditTrack = () => {
           category,
           desc,
           content: value,
+          audio: audio.url || "",
+          audioName: audio.name || "",
         },
         {
           headers: {
@@ -89,37 +98,33 @@ const EditTrack = () => {
       );
     },
     onSuccess: (res) => {
-      toast.success("Track updated");
+      toast.success("Changes saved");
       navigate(`/${res.data.slug}`);
     },
     onError: (error) => {
-      toast.error(error.response?.data || "Failed to update track");
+      toast.error(getErrorMessage(error, "Couldn't save your changes."));
     },
   });
 
   if (!isLoaded) {
-    return <div className="text-slate-600 dark:text-slate-300">Loading...</div>;
+    return <p className="py-24 text-center text-mute">Loading…</p>;
   }
 
   if (!isSignedIn) {
-    return (
-      <div className="text-slate-600 dark:text-slate-300">
-        You should login!
-      </div>
-    );
+    return <Notice title="Sign in to edit" to="/login" action="Sign in" />;
   }
 
   if (!isAdmin) {
-    return (
-      <div className="text-slate-600 dark:text-slate-300">
-        Only admins can edit tracks.
-      </div>
-    );
+    return <Notice title="Admins only" text="Your account can't edit tracks." to="/" action="Back home" />;
   }
 
-  if (isPending) return "loading...";
-  if (error) return "Something went wrong!" + error.message;
-  if (!data) return "Track not found!";
+  if (isPending) return <p className="py-24 text-center text-mute">Loading…</p>;
+  if (error) {
+    return (
+      <Notice title="We couldn't load this track" text={getErrorMessage(error)} to="/cpanel" action="Back to studio" />
+    );
+  }
+  if (!data) return <Notice title="Track not found" to="/cpanel" action="Back to studio" />;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -127,83 +132,150 @@ const EditTrack = () => {
       toast.error("Title is required.");
       return;
     }
-    if (!value || !value.trim()) {
-      toast.error("Content is required.");
+    if (!audio.url && (!value || !value.replace(/<[^>]*>/g, "").trim())) {
+      toast.error("Add audio or some content.");
       return;
     }
     mutation.mutate();
   };
 
+  const uploading = 0 < progress && progress < 100;
+
   return (
-    <div className="h-[calc(100vh-64px)] md:h-[calc(100vh-80px)] flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">
-        Edit Track
-      </h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6 flex-1 mb-6">
-        <Upload
-          type="image"
-          setProgress={setProgress}
-          setData={(res) => setImgPath(res.filePath)}
-        >
-          <button
-            type="button"
-            className="w-max p-2 shadow-card rounded-xl text-sm text-slate-600 dark:text-slate-200 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 hover:bg-brand-50 dark:hover:bg-slate-800 transition"
-          >
-            {imgPath ? "Change cover image" : "Add a cover image"}
-          </button>
-        </Upload>
-        <input
-          className="text-3xl md:text-4xl font-semibold bg-transparent outline-none text-slate-900 dark:text-slate-100"
-          type="text"
-          placeholder="My Awesome Song"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <div className="flex items-center gap-4">
-          <label className="text-sm text-slate-700 dark:text-slate-300">
-            Choose a genre:
+    <div className="mx-auto max-w-3xl py-10 md:py-14">
+      <h1 className="text-4xl font-extrabold md:text-5xl">Edit track</h1>
+
+      <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-8">
+        <div>
+          <label htmlFor="title" className="mb-2 block text-sm font-semibold">
+            Title
           </label>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card"
-          >
-            {categoryOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea
-          className="p-4 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card text-slate-800 dark:text-slate-100"
-          placeholder="A Short Description"
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-        />
-        <div className="flex flex-1 ">
-          <ReactQuill
-            theme="snow"
-            className="flex-1 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-card"
-            value={value}
-            onChange={setValue}
-            readOnly={0 < progress && progress < 100}
+          <input
+            id="title"
+            className="field text-lg"
+            type="text"
+            placeholder="Song title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
           />
         </div>
-        <button
-          disabled={mutation.isPending || (0 < progress && progress < 100)}
-          className="bg-brand-700 text-white font-medium rounded-xl mt-4 p-3 w-full sm:w-44 sm:self-start shadow-soft hover:bg-brand-800 disabled:bg-brand-300 disabled:cursor-not-allowed"
-        >
-          {mutation.isPending ? "Saving..." : "Save"}
-        </button>
-        <span className="text-sm text-slate-500 dark:text-slate-400">
-          {"Progress:" + progress}
-        </span>
+
+        <div className="grid gap-8 sm:grid-cols-2">
+          <div>
+            <label htmlFor="category" className="mb-2 block text-sm font-semibold">
+              Genre
+            </label>
+            <select
+              id="category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="field"
+            >
+              {categoryOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <fieldset className="grid gap-6 sm:grid-cols-2">
+          <legend className="sr-only">Files</legend>
+          <div className="panel flex flex-col gap-4 p-5">
+            <h2 className="font-display text-base font-semibold">Audio file</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <Upload
+                type="audio"
+                folder="/audio"
+                setProgress={setProgress}
+                setData={(res) => setAudio({ url: res.url, name: res.name })}
+              >
+                <button type="button" className="btn btn-ghost">
+                  {audio.url ? "Replace audio" : "Choose audio file"}
+                </button>
+              </Upload>
+              {audio.url && (
+                <button
+                  type="button"
+                  onClick={() => setAudio({ url: "", name: "" })}
+                  className="btn btn-danger"
+                >
+                  Remove audio
+                </button>
+              )}
+            </div>
+            {audio.url && <AudioPlayer src={audio.url} name={audio.name} showDownload={false} />}
+          </div>
+
+          <div className="panel flex flex-col gap-4 p-5">
+            <h2 className="font-display text-base font-semibold">Cover art</h2>
+            <Upload
+              type="image"
+              setProgress={setProgress}
+              setData={(res) => setImgPath(res.filePath)}
+            >
+              <button type="button" className="btn btn-ghost">
+                {imgPath ? "Change cover" : "Choose cover image"}
+              </button>
+            </Upload>
+            {imgPath && (
+              <Image
+                src={imgPath}
+                alt="Cover preview"
+                className="aspect-square w-32 rounded-lg object-cover"
+                w="256"
+                h="256"
+              />
+            )}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor="desc" className="mb-2 block text-sm font-semibold">
+            Short description
+          </label>
+          <textarea
+            id="desc"
+            className="field min-h-24"
+            placeholder="One or two sentences about the song"
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <span className="mb-2 block text-sm font-semibold">Lyrics and notes</span>
+          <ReactQuill
+            theme="snow"
+            className="overflow-hidden rounded-lg border border-line bg-surface"
+            value={value}
+            onChange={setValue}
+            readOnly={uploading}
+          />
+        </div>
+
+        <ProgressBar value={progress} />
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            disabled={mutation.isPending || uploading}
+            className="btn btn-primary px-6 py-3.5 text-base"
+          >
+            {mutation.isPending ? "Saving…" : "Save changes"}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="btn btn-ghost px-6 py-3.5 text-base"
+          >
+            Cancel
+          </button>
+        </div>
       </form>
     </div>
   );
 };
 
 export default EditTrack;
-

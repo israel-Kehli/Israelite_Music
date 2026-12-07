@@ -3,18 +3,34 @@ import Post from "../models/post.model.js";
 import User from "../models/user.model.js";
 import { ensureUser } from "../lib/ensureUser.js";
 
+// Audio is hosted on ImageKit; only accept URLs from our endpoint.
+const isValidAudioUrl = (value) => {
+  try {
+    const url = new URL(value);
+    const endpoint = process.env.IK_URL_ENDPOINT;
+    if (url.protocol !== "https:") return false;
+    if (!endpoint) return true;
+    return url.host === new URL(endpoint).host;
+  } catch {
+    return false;
+  }
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Query-string values can be arrays/objects (?cat[$ne]=x); only accept strings.
+const asString = (value) => (typeof value === "string" ? value : undefined);
+
 export const getPosts = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 2;
+  const page = Math.max(parseInt(req.query.page) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
 
   const query = {};
 
-  console.log(req.query);
-
-  const cat = req.query.cat;
-  const author = req.query.author;
-  const searchQuery = req.query.search;
-  const sortQuery = req.query.sort;
+  const cat = asString(req.query.cat);
+  const author = asString(req.query.author);
+  const searchQuery = asString(req.query.search)?.trim().slice(0, 100);
+  const sortQuery = asString(req.query.sort);
   const featured = req.query.featured;
 
   if (cat) {
@@ -22,7 +38,7 @@ export const getPosts = async (req, res) => {
   }
 
   if (searchQuery) {
-    query.title = { $regex: searchQuery, $options: "i" };
+    query.title = { $regex: escapeRegex(searchQuery), $options: "i" };
   }
 
   if (author) {
@@ -120,11 +136,17 @@ export const createPost = async (req, res) => {
     return res.status(400).json("Title is required!");
   }
 
+  const hasAudio = typeof req.body.audio === "string" && !!req.body.audio.trim();
+
   if (
-    typeof req.body.content !== "string" ||
-    !req.body.content.trim()
+    !hasAudio &&
+    (typeof req.body.content !== "string" || !req.body.content.trim())
   ) {
-    return res.status(400).json("Track content is required!");
+    return res.status(400).json("Add audio or some track content!");
+  }
+
+  if (hasAudio && !isValidAudioUrl(req.body.audio)) {
+    return res.status(400).json("Invalid audio URL!");
   }
 
   const user = req.dbUser || (await ensureUser(clerkUserId));
@@ -147,7 +169,17 @@ export const createPost = async (req, res) => {
     counter++;
   }
 
-  const newPost = new Post({ user: user._id, slug, ...req.body });
+  const newPost = new Post({
+    user: user._id,
+    slug,
+    img: req.body.img,
+    title: req.body.title,
+    category: req.body.category,
+    desc: req.body.desc,
+    content: req.body.content || "",
+    audio: hasAudio ? req.body.audio.trim() : undefined,
+    audioName: hasAudio ? req.body.audioName : undefined,
+  });
 
   const post = await newPost.save();
   res.status(200).json(post);
@@ -208,15 +240,26 @@ export const updatePost = async (req, res) => {
   const nextDesc =
     typeof req.body?.desc === "string" ? req.body.desc : post.desc;
 
+  let nextAudio = post.audio;
+  let nextAudioName = post.audioName;
+  if (typeof req.body?.audio === "string") {
+    const trimmed = req.body.audio.trim();
+    if (trimmed && !isValidAudioUrl(trimmed)) {
+      return res.status(400).json("Invalid audio URL!");
+    }
+    nextAudio = trimmed || undefined; // empty string removes the audio
+    nextAudioName = trimmed ? req.body.audioName || post.audioName : undefined;
+  }
+
   const nextContent =
-    typeof req.body?.content === "string" && req.body.content.trim()
+    typeof req.body?.content === "string"
       ? req.body.content
-      : post.content;
+      : post.content || "";
 
   const nextImg = typeof req.body?.img === "string" ? req.body.img : post.img;
 
-  if (!nextContent || !nextContent.trim()) {
-    return res.status(400).json("Content is required!");
+  if (!nextAudio && (!nextContent || !nextContent.trim())) {
+    return res.status(400).json("Add audio or some track content!");
   }
 
   if (nextTitle !== post.title) {
@@ -239,6 +282,8 @@ export const updatePost = async (req, res) => {
   post.desc = nextDesc;
   post.content = nextContent;
   post.img = nextImg;
+  post.audio = nextAudio;
+  post.audioName = nextAudioName;
 
   const updated = await post.save();
   res.status(200).json(updated);

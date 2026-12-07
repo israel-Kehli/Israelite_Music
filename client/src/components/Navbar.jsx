@@ -1,234 +1,176 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  SignedIn,
-  SignedOut,
-  SignOutButton,
-  UserButton,
-  useUser,
-} from "@clerk/clerk-react";
+import { SignedIn, SignedOut, SignOutButton, UserButton, useUser } from "@clerk/clerk-react";
 import ThemeToggle from "./ThemeToggle";
+import { CloseIcon, MenuIcon } from "./Icons";
+
+const publicLinks = [
+  { to: "/tracks", label: "All music" },
+  { to: "/tracks?sort=trending", label: "Trending" },
+  { to: "/tracks?sort=popular", label: "Most played" },
+];
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { user } = useUser();
   const isAdmin = user?.publicMetadata?.role === "admin";
+  const current = location.pathname + location.search;
 
   useEffect(() => {
     setOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
     document.documentElement.style.overflow = open ? "hidden" : "";
+    if (!open) return undefined;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
       document.documentElement.style.overflow = "";
     };
   }, [open]);
 
-  const mobileMenu = (
-    <div
-      className={`md:hidden fixed inset-0 z-[9999] h-[100dvh] w-screen overflow-y-auto bg-slate-50 dark:bg-slate-950 transition-all duration-300 ${
-        open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-      }`}
-    >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(217,154,11,0.15),_transparent_45%)] dark:bg-[radial-gradient(circle_at_top_right,_rgba(217,154,11,0.18),_transparent_45%)]" />
-      <div className="relative min-h-[100dvh] w-full p-6 flex flex-col justify-between">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            <img
-              src="/logo.png"
-              alt="Israelite Music Logo"
-              className="w-10 h-10 rounded-lg"
-            />
-            <span>Israelite Music</span>
+  const linkClass = (to) =>
+    `text-sm font-medium transition-colors hover:text-ink ${
+      current === to ? "text-ink" : "text-mute"
+    }`;
+
+  const brand = (
+    <Link to="/" className="flex items-center gap-3" aria-label="Israelite Music home">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D0F1A] ring-1 ring-line">
+        <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
+      </span>
+      <span className="font-display text-lg font-bold tracking-tight text-ink">Israelite Music</span>
+    </Link>
+  );
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 md:px-8">
+          {brand}
+
+          <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
+            {publicLinks.map((l) => (
+              <Link key={l.to} to={l.to} className={linkClass(l.to)}>
+                {l.label}
+              </Link>
+            ))}
+            <SignedIn>
+              {isAdmin && (
+                <Link to="/cpanel" className={linkClass("/cpanel")}>
+                  Studio
+                </Link>
+              )}
+            </SignedIn>
+          </nav>
+
+          <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle />
+            <SignedIn>
+              {isAdmin && (
+                <Link to="/write" className="btn btn-primary">
+                  Upload music
+                </Link>
+              )}
+              <UserButton />
+            </SignedIn>
+            <SignedOut>
+              <Link to="/login" className="btn btn-ghost">
+                Sign in
+              </Link>
+            </SignedOut>
           </div>
+
           <button
-            className="h-10 w-10 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-100 flex items-center justify-center bg-white/80 dark:bg-slate-900/70"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink md:hidden"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            type="button"
+          >
+            <MenuIcon />
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile menu: `invisible` when closed so its links leave the tab order. */}
+      <div
+        id="mobile-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        className={`fixed inset-0 z-[60] flex flex-col bg-canvas px-4 py-4 transition-opacity duration-200 md:hidden ${
+          open ? "visible opacity-100" : "invisible opacity-0"
+        }`}
+      >
+        <div className="flex h-12 items-center justify-between">
+          {brand}
+          <button
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink"
             onClick={() => setOpen(false)}
             aria-label="Close menu"
             type="button"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <line x1="6" y1="6" x2="18" y2="18" />
-              <line x1="18" y1="6" x2="6" y2="18" />
-            </svg>
+            <CloseIcon />
           </button>
         </div>
 
-        <nav className="mt-8 flex flex-col gap-3 text-lg font-medium text-slate-900 dark:text-slate-100">
-          <Link
-            to="/"
-            className="rounded-2xl px-4 py-3 bg-white/95 dark:bg-slate-900/85 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            Home
-          </Link>
-          <Link
-            to="/tracks?sort=trending"
-            className="rounded-2xl px-4 py-3 bg-white/95 dark:bg-slate-900/85 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            Trending Music
-          </Link>
-          <Link
-            to="/tracks?sort=popular"
-            className="rounded-2xl px-4 py-3 bg-white/95 dark:bg-slate-900/85 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            Most Played
-          </Link>
+        <nav aria-label="Mobile" className="mt-8 flex flex-1 flex-col gap-1 overflow-y-auto">
+          {[{ to: "/", label: "Home" }, ...publicLinks].map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              className="border-b border-line py-4 font-display text-3xl font-semibold tracking-tight text-ink"
+            >
+              {l.label}
+            </Link>
+          ))}
           <SignedIn>
             {isAdmin && (
               <>
                 <Link
                   to="/cpanel"
-                  className="rounded-2xl px-4 py-3 bg-white/95 dark:bg-slate-900/85 border border-slate-200 dark:border-slate-700 shadow-sm"
+                  className="border-b border-line py-4 font-display text-3xl font-semibold tracking-tight text-ink"
                 >
-                  Music Studio
+                  Studio
                 </Link>
                 <Link
                   to="/write"
-                  className="rounded-2xl px-4 py-3 bg-white/95 dark:bg-slate-900/85 border border-slate-200 dark:border-slate-700 shadow-sm"
+                  className="border-b border-line py-4 font-display text-3xl font-semibold tracking-tight text-ink"
                 >
-                  Upload Music
+                  Upload music
                 </Link>
               </>
             )}
           </SignedIn>
         </nav>
 
-        <div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4">
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
           <SignedIn>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Signed in as</p>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                  {user?.username || user?.primaryEmailAddress?.emailAddress}
-                </p>
-              </div>
+            <div className="flex min-w-0 items-center gap-3">
               <UserButton />
+              <span className="truncate text-sm text-mute">
+                {user?.username || user?.primaryEmailAddress?.emailAddress}
+              </span>
             </div>
             <SignOutButton>
-              <button
-                className="w-full rounded-2xl px-4 py-3 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm bg-white/95 dark:bg-slate-900/85"
-                type="button"
-              >
+              <button type="button" className="btn btn-ghost btn-sm">
                 Sign out
               </button>
             </SignOutButton>
           </SignedIn>
           <SignedOut>
-            <Link
-              to="/login"
-              className="block text-center rounded-2xl px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-medium"
-            >
-              Login
+            <Link to="/login" className="btn btn-primary flex-1">
+              Sign in
             </Link>
           </SignedOut>
-          <div className="flex justify-end text-slate-800 dark:text-white">
-            <ThemeToggle />
-          </div>
+          <ThemeToggle />
         </div>
       </div>
-    </div>
-  );
-
-  return (
-    <>
-      <header className="w-full h-16 md:h-20 flex items-center justify-between sticky top-0 z-40 backdrop-blur-md bg-white/75 dark:bg-slate-950/70 border-b border-slate-200/60 dark:border-slate-800">
-        <Link to="/" className="flex items-center gap-3 text-lg md:text-xl font-bold tracking-tight">
-          <img
-            src="/logo.png"
-            alt="Israelite Music Logo"
-            className="w-10 h-10 md:w-14 md:h-14 rounded-lg"
-          />
-          <span className="text-slate-900 dark:text-slate-100">Israelite Music</span>
-        </Link>
-
-      <div className="hidden md:flex items-center gap-5 xl:gap-7 text-sm font-medium text-slate-700 dark:text-slate-200">
-        <Link to="/" className="hover:text-brand-700 transition">
-          Home
-        </Link>
-        <Link to="/tracks?sort=trending" className="hover:text-brand-700 transition">
-          Trending Music
-        </Link>
-        <Link to="/tracks?sort=popular" className="hover:text-brand-700 transition">
-          Most Played
-        </Link>
-        <SignedIn>
-          {isAdmin && (
-            <>
-              <Link to="/cpanel" className="hover:text-brand-700 transition">
-                Music Studio
-              </Link>
-              <Link
-                to="/write"
-                className="px-4 py-2 rounded-full bg-brand-700 text-white shadow-soft hover:bg-brand-800 transition"
-              >
-                Upload Music
-              </Link>
-            </>
-          )}
-        </SignedIn>
-        <ThemeToggle />
-        <SignedOut>
-          <Link
-            to="/login"
-            className="py-2 px-4 rounded-full border border-brand-200 dark:border-slate-700 text-brand-800 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-slate-800 transition"
-          >
-            Login
-          </Link>
-        </SignedOut>
-        <SignedIn>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500 dark:text-slate-400 max-w-28 truncate">
-              {user?.username || user?.primaryEmailAddress?.emailAddress}
-            </span>
-            <UserButton />
-            <SignOutButton>
-              <button className="text-xs px-3 py-1.5 rounded-full border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                Sign out
-              </button>
-            </SignOutButton>
-          </div>
-        </SignedIn>
-      </div>
-
-      <button
-        className="md:hidden h-10 w-10 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label="Toggle menu"
-        type="button"
-      >
-        <div className="flex flex-col gap-1.5">
-          <span
-            className={`h-0.5 w-5 bg-slate-900 dark:bg-slate-100 transition-transform ${
-              open ? "translate-y-2 rotate-45" : ""
-            }`}
-          />
-          <span
-            className={`h-0.5 w-5 bg-slate-900 dark:bg-slate-100 transition-opacity ${
-              open ? "opacity-0" : "opacity-100"
-            }`}
-          />
-          <span
-            className={`h-0.5 w-5 bg-slate-900 dark:bg-slate-100 transition-transform ${
-              open ? "-translate-y-2 -rotate-45" : ""
-            }`}
-          />
-        </div>
-      </button>
-
-      </header>
-      {mobileMenu}
     </>
   );
 };

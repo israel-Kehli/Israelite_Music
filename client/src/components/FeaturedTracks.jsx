@@ -1,163 +1,60 @@
 import { Link } from "react-router-dom";
-import Image from "./Image";
-import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
 import { format } from "timeago.js";
-import TextSkeleton from "./TextSkeleton";
+import Cover from "./Cover";
+import PlayButton from "./PlayButton";
+import TrackListItem from "./TrackListItem";
 
-const fetchTrack = async () => {
-  const res = await axios.get(
-    `${import.meta.env.VITE_API_URL}/posts?featured=true&limit=4&sort=newest`
-  );
-  return res.data;
+const fetchFeatured = async () => {
+  const res = await axios.get(`${import.meta.env.VITE_API_URL}/posts`, {
+    params: { featured: true, limit: 4, sort: "newest" },
+  });
+  return res.data?.posts || [];
 };
 
 const FeaturedTracks = () => {
-  const { isPending, error, data } = useQuery({
-    queryKey: ["featuredTracks"],
-    queryFn: () => fetchTrack(),
-  });
+  const { data: tracks } = useQuery({ queryKey: ["featuredTracks"], queryFn: fetchFeatured });
 
-  if (isPending) {
-    return (
-      <div className="mt-8 rounded-3xl border border-slate-200/70 dark:border-slate-800 p-5">
-        <TextSkeleton lines={5} />
-      </div>
-    );
-  }
-  if (error) return "Something went wrong!" + error.message;
+  // Nothing featured (or still loading / failed): the section simply isn't shown.
+  if (!tracks?.length) return null;
 
-  const tracks = data.posts;
-  if (!tracks || tracks.length === 0) {
-    return;
-  }
+  const [lead, ...rest] = tracks;
 
   return (
-    <div className="mt-8 flex flex-col lg:flex-row gap-8">
-      {/* First */}
-      <div className="w-full lg:w-1/2 flex flex-col gap-4 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-5 shadow-card">
-        {/* image */}
-        {tracks[0].img && <Image
-          src={tracks[0].img}
-          className="rounded-3xl object-cover"
-          w="895"
-        />}
-        {/* details */}
-        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-300">
-          <h1 className="font-semibold lg:text-lg text-brand-700">01.</h1>
-          <Link
-            className="text-brand-700 lg:text-lg"
-            to={`/tracks?cat=${tracks[0].category}`}
-          >
-            {tracks[0].category}
-          </Link>
-          <span className="text-slate-500">{format(tracks[0].createdAt)}</span>
-        </div>
-        {/* title */}
-        <Link
-          to={tracks[0].slug}
-            className="text-xl lg:text-3xl font-semibold lg:font-bold text-slate-900 dark:text-slate-100 hover:text-brand-700 transition"
-        >
-          {tracks[0].title}
-        </Link>
+    <section aria-labelledby="featured-heading" className="mt-20">
+      <h2 id="featured-heading" className="text-3xl font-bold md:text-4xl">
+        Featured
+      </h2>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
+        <article className="group min-w-0">
+          <div className="relative">
+            <Link to={`/${lead.slug}`} tabIndex={-1} aria-hidden="true" className="block">
+              <Cover track={lead} w="900" className="aspect-[4/3] w-full rounded-2xl" />
+            </Link>
+            <PlayButton track={lead} size="lg" className="absolute bottom-4 right-4" />
+          </div>
+          <h3 className="mt-4 font-display text-2xl font-bold leading-tight md:text-3xl">
+            <Link to={`/${lead.slug}`} className="transition-colors hover:text-gilt">
+              {lead.title}
+            </Link>
+          </h3>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-mute">
+            <span className="capitalize">{lead.category}</span>
+            <span>{format(lead.createdAt)}</span>
+          </p>
+          {lead.desc && <p className="mt-3 max-w-xl text-mute">{lead.desc}</p>}
+        </article>
+
+        {rest.length > 0 && (
+          <ul className="divide-y divide-line self-start border-y border-line">
+            {rest.map((track) => (
+              <TrackListItem key={track._id} track={track} compact />
+            ))}
+          </ul>
+        )}
       </div>
-      {/* Others */}
-      <div className="w-full lg:w-1/2 flex flex-col gap-4">
-        {/* second */}
-        {tracks[1] && <div className="lg:h-1/3 flex justify-between gap-4 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-4 shadow-card">
-          {tracks[1].img && <div className="w-1/3 aspect-video">
-            <Image
-              src={tracks[1].img}
-              className="rounded-3xl object-cover w-full h-full"
-              w="298"
-            />
-          </div>}
-          {/* details and title */}
-          <div className="w-2/3">
-            {/* details */}
-            <div className="flex items-center gap-4 text-sm lg:text-base mb-4 text-slate-600 dark:text-slate-300">
-              <h1 className="font-semibold text-brand-700">02.</h1>
-              <Link
-                className="text-brand-700"
-                to={`/tracks?cat=${tracks[1].category}`}
-              >
-                {tracks[1].category}
-              </Link>
-              <span className="text-slate-500 text-sm">{format(tracks[1].createdAt)}</span>
-            </div>
-            {/* title */}
-            <Link
-              to={tracks[1].slug}
-              className="text-base sm:text-lg md:text-2xl lg:text-xl xl:text-2xl font-medium text-slate-900 dark:text-slate-100 hover:text-brand-700 transition"
-            >
-              {tracks[1].title}
-            </Link>
-          </div>
-        </div>}
-        {/* third */}
-        {tracks[2] && <div className="lg:h-1/3 flex justify-between gap-4 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-4 shadow-card">
-          {tracks[2].img && <div className="w-1/3 aspect-video">
-            <Image
-              src={tracks[2].img}
-              className="rounded-3xl object-cover w-full h-full"
-              w="298"
-            />
-          </div>}
-          {/* details and title */}
-          <div className="w-2/3">
-            {/* details */}
-            <div className="flex items-center gap-4 text-sm lg:text-base mb-4 text-slate-600 dark:text-slate-300">
-              <h1 className="font-semibold text-brand-700">03.</h1>
-              <Link
-                className="text-brand-700"
-                to={`/tracks?cat=${tracks[2].category}`}
-              >
-                {tracks[2].category}
-              </Link>
-              <span className="text-slate-500 text-sm">{format(tracks[2].createdAt)}</span>
-            </div>
-            {/* title */}
-            <Link
-              to={tracks[2].slug}
-              className="text-base sm:text-lg md:text-2xl lg:text-xl xl:text-2xl font-medium text-slate-900 dark:text-slate-100 hover:text-brand-700 transition"
-            >
-              {tracks[2].title}
-            </Link>
-          </div>
-        </div>}
-        {/* fourth */}
-        {tracks[3] && <div className="lg:h-1/3 flex justify-between gap-4 bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-4 shadow-card">
-          {tracks[3].img && <div className="w-1/3 aspect-video">
-            <Image
-              src={tracks[3].img}
-              className="rounded-3xl object-cover w-full h-full"
-              w="298"
-            />
-          </div>}
-          {/* details and title */}
-          <div className="w-2/3">
-            {/* details */}
-            <div className="flex items-center gap-4 text-sm lg:text-base mb-4 text-slate-600 dark:text-slate-300">
-              <h1 className="font-semibold text-brand-700">04.</h1>
-              <Link
-                className="text-brand-700"
-                to={`/tracks?cat=${tracks[3].category}`}
-              >
-                {tracks[3].category}
-              </Link>
-              <span className="text-slate-500 text-sm">{format(tracks[3].createdAt)}</span>
-            </div>
-            {/* title */}
-            <Link
-              to={tracks[3].slug}
-              className="text-base sm:text-lg md:text-2xl lg:text-xl xl:text-2xl font-medium text-slate-900 dark:text-slate-100 hover:text-brand-700 transition"
-            >
-              {tracks[3].title}
-            </Link>
-          </div>
-        </div>}
-      </div>
-    </div>
+    </section>
   );
 };
 

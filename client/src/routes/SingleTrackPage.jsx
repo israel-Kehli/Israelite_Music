@@ -1,7 +1,10 @@
 import { Link, useParams } from "react-router-dom";
-import Image from "../components/Image";
+import Cover from "../components/Cover";
+import PlayButton from "../components/PlayButton";
+import { ArrowLeftIcon, DownloadIcon } from "../components/Icons";
+import { getDownloadUrl } from "../lib/audio";
+import { hasRichContent } from "../lib/errors";
 import TrackMenuActions from "../components/TrackMenuActions";
-import Search from "../components/Search";
 import Comments from "../components/Comments";
 import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
@@ -36,11 +39,11 @@ const SingleTrackPage = () => {
     ? data.desc
     : "Israelite Music track and release from the community.";
   const pageUrl = data
-    ? `https://israelitemusic.com.ng.ng/${data.slug}`
-    : "https://israelitemusic.com.ng.ng";
+    ? `https://israelitemusic.com.ng/${data.slug}`
+    : "https://israelitemusic.com.ng";
   const pageImage = data?.img
     ? `https://ik.imagekit.io/cu7rwsp4u/${data.img.replace(/^\/+/, "")}`
-    : "https://israelitemusic.com.ng.ng/israelkehli_logo.png";
+    : "https://israelitemusic.com.ng/israelkehli_logo.png";
 
   useEffect(() => {
     if (!data) return;
@@ -87,127 +90,122 @@ const SingleTrackPage = () => {
     setMetaByName("twitter:image", pageImage);
   }, [data, pageDescription, pageImage, pageTitle, pageUrl]);
 
-  if (isPending) return "loading...";
-  if (error) return "Something went wrong!" + error.message;
-  if (!data) return "Track not found!";
+  if (isPending) {
+    return (
+      <div className="py-12" aria-busy="true">
+        <div className="grid gap-8 md:grid-cols-[320px_1fr] md:gap-12">
+          <div className="skeleton-shimmer aspect-square w-full max-w-xs rounded-2xl" />
+          <div className="space-y-4 self-end">
+            <div className="skeleton-shimmer h-6 w-24 rounded-full" />
+            <div className="skeleton-shimmer h-14 w-3/4 rounded-lg" />
+            <div className="skeleton-shimmer h-5 w-1/2 rounded" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    const notFound = error.response?.status === 404;
+    return (
+      <div className="py-24 text-center">
+        <h1 className="text-4xl font-extrabold">
+          {notFound ? "We can't find that song" : "This page didn't load"}
+        </h1>
+        <p className="mx-auto mt-3 max-w-md text-mute">
+          {notFound
+            ? "It may have been renamed or removed."
+            : "Check your connection and try again."}
+        </p>
+        <Link to="/tracks" className="btn btn-primary mt-6">
+          Browse all music
+        </Link>
+      </div>
+    );
+  }
+  if (!data) return null;
 
   return (
-    <article className="overflow-hidden py-6 md:py-8">
-      <header className="mb-10 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:items-start">
+    <article className="py-8 md:py-12">
+      <Link
+        to="/tracks"
+        className="inline-flex items-center gap-2 text-sm font-medium text-mute transition hover:text-ink"
+      >
+        <ArrowLeftIcon />
+        All music
+      </Link>
+
+      <header className="mt-6 grid min-w-0 gap-8 md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12">
+        <Cover
+          track={data}
+          w="720"
+          className="aspect-square w-full max-w-xs rounded-2xl shadow-sleeve md:max-w-none"
+        />
         <div className="flex min-w-0 flex-col gap-5">
-          <Link
-            to="/tracks"
-            className="w-max text-sm font-medium text-brand-700 transition hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
-          >
-            Back to music
-          </Link>
-          <h1 className="overflow-wrap-anywhere text-3xl font-semibold leading-tight text-slate-950 dark:text-slate-100 md:text-5xl">
-            {data.title}
-          </h1>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-            <span>Written by</span>
-            <Link
-              className="max-w-full truncate font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200 sm:max-w-xs"
-              to={`/tracks?author=${data.user.username}`}
-            >
-              {data.user.username}
-            </Link>
-            <span>on</span>
-            <Link
-              className="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
-              to={`/tracks?cat=${data.category}`}
-            >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-mute">
+            <Link to={`/tracks?cat=${data.category}`} className="chip capitalize">
               {data.category}
             </Link>
             <span>{format(data.createdAt)}</span>
           </div>
+          <h1 className="overflow-wrap-anywhere text-4xl font-extrabold leading-[1.02] md:text-6xl">
+            {data.title}
+          </h1>
           {data.desc && (
-            <p className="max-w-3xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-              {data.desc}
-            </p>
+            <p className="max-w-xl font-serif text-lg leading-8 text-mute">{data.desc}</p>
           )}
+          {data.audio && (
+            <div className="flex flex-wrap items-center gap-3">
+              <PlayButton track={data} label />
+              <a
+                href={getDownloadUrl(data.audio)}
+                download={data.audioName || true}
+                className="btn btn-ghost px-6 py-3.5 text-base"
+              >
+                <DownloadIcon />
+                Download
+              </a>
+            </div>
+          )}
+          <TrackMenuActions track={data} />
         </div>
-        {data.img && (
-          <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-100 shadow-card dark:border-slate-800 dark:bg-slate-800">
-            <Image
-              src={data.img}
-              alt={data.title}
-              w="840"
-              className="aspect-[16/10] h-full w-full object-cover"
-            />
-          </div>
-        )}
       </header>
 
-      <div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,calc(100%-340px))_300px] xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 overflow-hidden">
-          <div
-            className="track-content prose prose-slate max-w-none text-slate-700 prose-headings:text-slate-950 prose-a:text-brand-700 prose-img:rounded-2xl dark:prose-invert dark:text-slate-300 dark:prose-a:text-brand-300"
-            dangerouslySetInnerHTML={{ __html: data.content }}
-          />
-          <Comments trackId={data._id}/>
+      <div className="mt-14 grid min-w-0 gap-12 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0">
+          {hasRichContent(data.content) && (
+            <section aria-labelledby="notes-heading">
+              <h2 id="notes-heading" className="mb-6 text-2xl font-bold">
+                Lyrics and notes
+              </h2>
+              <div
+                className="track-content"
+                dangerouslySetInnerHTML={{ __html: data.content }}
+              />
+            </section>
+          )}
+          <Comments trackId={data._id} />
         </div>
 
-        <aside className="min-w-0 h-max rounded-2xl border border-slate-200/70 bg-white/85 p-4 shadow-card dark:border-slate-800 dark:bg-slate-900/75 lg:sticky lg:top-24">
-          <h1 className="mb-4 text-sm font-semibold text-slate-800 dark:text-slate-100">Author</h1>
-          <div className="flex flex-col gap-4">
-            <div className="flex min-w-0 items-center gap-4">
-              {data.user.img && (
-                <Image
-                  src={data.user.img}
-                  className="w-12 h-12 rounded-full object-cover ring-2 ring-brand-100"
-                  w="48"
-                  h="48"
-                />
-              )}
-              <Link
-                className="min-w-0 truncate font-medium text-brand-700"
-                to={`/tracks?author=${data.user.username}`}
-                title={data.user.username}
-              >
-                {data.user.username}
-              </Link>
-            </div>
-          </div>
-          <TrackMenuActions track={data}/>
-          <h1 className="mt-8 mb-4 text-sm font-semibold text-slate-800 dark:text-slate-100">Genres</h1>
-          <div className="flex min-w-0 flex-col gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <Link className="hover:text-brand-700 transition" to="/tracks">
+        <aside className="h-max min-w-0 lg:sticky lg:top-24">
+          <h2 className="mb-3 font-display text-base font-semibold">Genres</h2>
+          <nav aria-label="Genres" className="flex flex-wrap gap-2 lg:flex-col lg:items-start">
+            <Link className="chip" to="/tracks">
               All
             </Link>
-            {Array.isArray(categories) && categories.length ? (
-              categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  className="truncate hover:text-brand-700 transition"
-                  to={`/tracks?cat=${cat.slug}`}
-                  title={cat.name}
-                >
-                  {cat.name}
-                </Link>
-              ))
-            ) : (
-              <>
-                <Link className="hover:text-brand-700 transition" to="/tracks?cat=gospel">
-                  Gospel
-                </Link>
-                <Link className="hover:text-brand-700 transition" to="/tracks?cat=worship">
-                  Worship
-                </Link>
-                <Link className="hover:text-brand-700 transition" to="/tracks?cat=praise">
-                  Praise
-                </Link>
-                <Link className="hover:text-brand-700 transition" to="/tracks?cat=afrobeat">
-                  Afrobeat
-                </Link>
-                <Link className="hover:text-brand-700 transition" to="/tracks?cat=inspirational">
-                  Inspirational
-                </Link>
-              </>
-            )}
-          </div>
-          <h1 className="mt-8 mb-4 text-sm font-semibold text-slate-800 dark:text-slate-100">Search</h1>
-          <Search />
+            {(Array.isArray(categories) && categories.length
+              ? categories
+              : ["gospel", "worship", "praise", "afrobeat", "inspirational"].map((slug) => ({
+                  _id: slug,
+                  slug,
+                  name: slug.charAt(0).toUpperCase() + slug.slice(1),
+                }))
+            ).map((cat) => (
+              <Link key={cat._id} className="chip" to={`/tracks?cat=${cat.slug}`}>
+                {cat.name}
+              </Link>
+            ))}
+          </nav>
         </aside>
       </div>
     </article>

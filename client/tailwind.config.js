@@ -1,29 +1,41 @@
 /** @type {import('tailwindcss').Config} */
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#fff9eb",
-          100: "#fff0c2",
-          200: "#ffe08a",
-          300: "#ffd04d",
-          400: "#f2b824",
-          500: "#d99a0b",
-          600: "#b87b08",
-          700: "#8a5a00",
-          800: "#694400",
-          900: "#493000",
-        },
+        canvas: token("canvas"),
+        surface: token("surface"),
+        raised: token("raised"),
+        ink: token("ink"),
+        mute: token("mute"),
+        line: token("line"),
+        gold: { DEFAULT: token("gold"), hover: token("gold-hover") },
+        gilt: token("gilt"),
+        onGold: token("on-gold"),
+        danger: token("danger"),
       },
       fontFamily: {
-        sans: ["Montserrat", "sans-serif"],
+        sans: ['"Bricolage Grotesque"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque"', "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ['"Source Serif 4"', "Georgia", "serif"],
       },
       boxShadow: {
-        soft: "0 10px 30px rgba(138, 90, 0, 0.14)",
-        card: "0 8px 24px rgba(16, 24, 40, 0.08)",
+        sleeve: "0 24px 48px -16px rgb(0 0 0 / 0.45)",
+        lift: "0 12px 32px -12px rgb(0 0 0 / 0.35)",
+      },
+      keyframes: {
+        eq: {
+          "0%, 100%": { transform: "scaleY(0.25)" },
+          "50%": { transform: "scaleY(1)" },
+        },
+        spin: { to: { transform: "rotate(360deg)" } },
+      },
+      animation: {
+        "spin-slow": "spin 7s linear infinite",
       },
     },
   },

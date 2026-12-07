@@ -4,6 +4,8 @@ import axios from "axios";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import Notice from "../components/Notice";
+import { getErrorMessage } from "../lib/errors";
 
 const fetchGenres = async () => {
   const res = await axios.get(`${import.meta.env.VITE_API_URL}/categories`);
@@ -65,7 +67,7 @@ const Cpanel = () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (error) => {
-      toast.error(error.response?.data || "Failed to create category");
+      toast.error(getErrorMessage(error));
     },
   });
 
@@ -89,7 +91,7 @@ const Cpanel = () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (error) => {
-      toast.error(error.response?.data || "Failed to update category");
+      toast.error(getErrorMessage(error));
     },
   });
 
@@ -107,7 +109,7 @@ const Cpanel = () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (error) => {
-      toast.error(error.response?.data || "Failed to delete category");
+      toast.error(getErrorMessage(error));
     },
   });
 
@@ -125,102 +127,153 @@ const Cpanel = () => {
       queryClient.invalidateQueries({ queryKey: ["cpanelTracks"] });
     },
     onError: (error) => {
-      toast.error(error.response?.data || "Failed to delete track");
+      toast.error(getErrorMessage(error));
     },
   });
 
   if (!isLoaded) {
-    return <div className="text-slate-600 dark:text-slate-300">Loading...</div>;
+    return <p className="py-24 text-center text-mute">Loading…</p>;
   }
 
   if (!isSignedIn) {
-    return (
-      <div className="text-slate-600 dark:text-slate-300">
-        You should login!
-      </div>
-    );
+    return <Notice title="Sign in to open the studio" to="/login" action="Sign in" />;
   }
 
   if (!isAdmin) {
-    return (
-      <div className="text-slate-600 dark:text-slate-300">
-        Only admins can access the control panel.
-      </div>
-    );
+    return <Notice title="Admins only" text="Your account can't manage music." to="/" action="Back home" />;
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-          Music Studio
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Manage tracks and genres.
-        </p>
+    <div className="flex flex-col gap-12 py-10 md:py-14">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-extrabold md:text-5xl">Studio</h1>
+          <p className="mt-2 text-mute">Manage your songs and genres.</p>
+        </div>
+        <Link to="/write" className="btn btn-primary px-6 py-3">
+          Upload music
+        </Link>
       </div>
 
-      <section className="bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-5 shadow-card">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+      <section aria-labelledby="tracks-heading">
+        <h2 id="tracks-heading" className="text-2xl font-bold">
+          Songs
+        </h2>
+        <div className="mt-5">
+          {tracksPending ? (
+            <p className="text-mute">Loading…</p>
+          ) : tracksError ? (
+            <p role="alert" className="text-danger">
+              Songs didn't load. Refresh to try again.
+            </p>
+          ) : !tracks?.length ? (
+            <p className="panel p-6 text-mute">No songs yet. Upload your first one.</p>
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {tracks.map((track) => (
+                <li
+                  key={track._id}
+                  className="flex flex-wrap items-center justify-between gap-3 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{track.title}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-mute">
+                      <span className="capitalize">{track.category}</span>
+                      <span>{track.audio ? "Has audio" : "No audio"}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/${track.slug}`} className="btn btn-ghost btn-sm">
+                      View
+                    </Link>
+                    <Link to={`/cpanel/tracks/${track._id}/edit`} className="btn btn-ghost btn-sm">
+                      Edit
+                    </Link>
+                    <button
+                      onClick={() => {
+                        if (window.confirm(`Delete “${track.title}”? This can't be undone.`)) {
+                          deleteTrackMutation.mutate(track._id);
+                        }
+                      }}
+                      disabled={deleteTrackMutation.isPending}
+                      className="btn btn-danger btn-sm"
+                      type="button"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section aria-labelledby="genres-heading">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 id="genres-heading" className="text-2xl font-bold">
             Genres
           </h2>
-          <div className="flex items-center gap-2">
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (newCategory.trim()) createCategoryMutation.mutate();
+            }}
+          >
+            <label htmlFor="new-genre" className="sr-only">
+              New genre name
+            </label>
             <input
+              id="new-genre"
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
               placeholder="New genre name"
-              className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-sm"
+              className="field w-48"
               type="text"
             />
             <button
-              onClick={() => createCategoryMutation.mutate()}
-              disabled={
-                createCategoryMutation.isPending || !newCategory.trim()
-              }
-              className="px-4 py-2 rounded-xl bg-brand-700 text-white text-sm font-medium shadow-soft disabled:bg-brand-300"
-              type="button"
+              disabled={createCategoryMutation.isPending || !newCategory.trim()}
+              className="btn btn-primary"
+              type="submit"
             >
-              {createCategoryMutation.isPending ? "Adding..." : "Add"}
+              {createCategoryMutation.isPending ? "Adding…" : "Add genre"}
             </button>
-          </div>
+          </form>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5">
           {categoriesPending ? (
-            <div className="text-slate-600 dark:text-slate-300">Loading...</div>
+            <p className="text-mute">Loading…</p>
           ) : categoriesError ? (
-            <div className="text-slate-600 dark:text-slate-300">
-              Failed to load categories.
-            </div>
+            <p role="alert" className="text-danger">
+              Genres didn't load. Refresh to try again.
+            </p>
           ) : !categories?.length ? (
-            <div className="text-slate-600 dark:text-slate-300">
-              No categories yet.
-            </div>
+            <p className="panel p-6 text-mute">No genres yet. Add one above.</p>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {categories.map((cat) => {
                 const isEditing = editingCategoryId === cat._id;
                 return (
-                  <div
-                    key={cat._id}
-                    className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 p-4"
-                  >
+                  <li key={cat._id} className="panel p-4">
                     {isEditing ? (
-                      <input
-                        value={editingCategoryName}
-                        onChange={(e) => setEditingCategoryName(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-sm"
-                        type="text"
-                      />
+                      <>
+                        <label htmlFor={`edit-${cat._id}`} className="sr-only">
+                          Genre name
+                        </label>
+                        <input
+                          id={`edit-${cat._id}`}
+                          value={editingCategoryName}
+                          onChange={(e) => setEditingCategoryName(e.target.value)}
+                          className="field"
+                          type="text"
+                        />
+                      </>
                     ) : (
                       <>
-                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                          {cat.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          {cat.slug}
-                        </div>
+                        <p className="font-semibold">{cat.name}</p>
+                        <p className="mt-0.5 text-sm text-mute">{cat.slug}</p>
                       </>
                     )}
 
@@ -235,22 +288,19 @@ const Cpanel = () => {
                               })
                             }
                             disabled={
-                              updateCategoryMutation.isPending ||
-                              !editingCategoryName.trim()
+                              updateCategoryMutation.isPending || !editingCategoryName.trim()
                             }
-                            className="px-3 py-1.5 rounded-xl bg-brand-700 text-white text-xs font-medium shadow-soft disabled:bg-brand-300"
+                            className="btn btn-primary btn-sm"
                             type="button"
                           >
-                            {updateCategoryMutation.isPending
-                              ? "Saving..."
-                              : "Save"}
+                            {updateCategoryMutation.isPending ? "Saving…" : "Save"}
                           </button>
                           <button
                             onClick={() => {
                               setEditingCategoryId(null);
                               setEditingCategoryName("");
                             }}
-                            className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs"
+                            className="btn btn-ghost btn-sm"
                             type="button"
                           >
                             Cancel
@@ -263,96 +313,30 @@ const Cpanel = () => {
                               setEditingCategoryId(cat._id);
                               setEditingCategoryName(cat.name);
                             }}
-                            className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs"
+                            className="btn btn-ghost btn-sm"
                             type="button"
                           >
-                            Edit
+                            Rename
                           </button>
                           <button
-                            onClick={() => deleteCategoryMutation.mutate(cat._id)}
+                            onClick={() => {
+                              if (window.confirm(`Delete the “${cat.name}” genre?`)) {
+                                deleteCategoryMutation.mutate(cat._id);
+                              }
+                            }}
                             disabled={deleteCategoryMutation.isPending}
-                            className="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 text-xs"
+                            className="btn btn-danger btn-sm"
                             type="button"
                           >
-                            {deleteCategoryMutation.isPending
-                              ? "Deleting..."
-                              : "Delete"}
+                            Delete
                           </button>
                         </>
                       )}
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 rounded-3xl p-5 shadow-card">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-            Tracks
-          </h2>
-          <Link
-            to="/write"
-            className="px-4 py-2 rounded-xl bg-brand-700 text-white text-sm font-medium shadow-soft hover:bg-brand-800 transition"
-          >
-            New Track
-          </Link>
-        </div>
-
-        <div className="mt-4">
-          {tracksPending ? (
-            <div className="text-slate-600 dark:text-slate-300">Loading...</div>
-          ) : tracksError ? (
-            <div className="text-slate-600 dark:text-slate-300">
-              Failed to load tracks.
-            </div>
-          ) : !tracks?.length ? (
-            <div className="text-slate-600 dark:text-slate-300">
-              No tracks yet.
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {tracks.map((track) => (
-                <div
-                  key={track._id}
-                  className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-4 flex-wrap"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
-                      {track.title}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {track.category} • {track.slug}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/${track.slug}`}
-                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs"
-                    >
-                      View
-                    </Link>
-                    <Link
-                      to={`/cpanel/tracks/${track._id}/edit`}
-                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs"
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      onClick={() => deleteTrackMutation.mutate(track._id)}
-                      disabled={deleteTrackMutation.isPending}
-                      className="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 text-xs"
-                      type="button"
-                    >
-                      {deleteTrackMutation.isPending ? "Deleting..." : "Delete"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            </ul>
           )}
         </div>
       </section>
