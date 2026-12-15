@@ -8,6 +8,14 @@
         "/^Set-Location 'C:\\\\Users\\\\USER\\\\Documents\\\\web design\\\\ISRAEL_TECH\\\\Israelite_Music'; git rm -rf --ignore-unmatch backend client; git add -A; git status --short; git commit --no-edit$/": {
             "approve": true,
             "matchCommandLine": true
+        },
+        "/^Set-Location 'C:\\\\Users\\\\USER\\\\Documents\\\\web design\\\\ISRAEL_TECH\\\\Israelite_Music'; git merge-base --is-ancestor origin/main HEAD; \"origin-main-in-head=\\$LASTEXITCODE\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^Set-Location 'C:\\\\Users\\\\USER\\\\Documents\\\\web design\\\\ISRAEL_TECH\\\\Israelite_Music'; git rev-list --left-right --count HEAD\\.\\.\\.origin/main$/": {
+            "approve": true,
+            "matchCommandLine": true
         }
     }
 }
