@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../../../israel React website/Israelite_Music/backend"
+		},
+		{
+			"path": "../../../../israel React website/Israelite_Music/client"
+		}
+	],
+	"settings": {
+		"chat.tools.terminal.autoApprove": {
+			"/^Set-Location 'C:\\\\Users\\\\USER\\\\Documents\\\\web design\\\\ISRAEL_TECH\\\\Israelite_Music\\\\client'; npm i$/": {
+				"approve": true,
+				"matchCommandLine": true
+			},
+			"npm run dev": true
+		}
+	}
+}
